@@ -35,11 +35,12 @@
 				</NcButton>
 			</div>
 
-			<!-- not running: name, project and tags for the next timer -->
-			<form v-else class="timer-card" @submit.prevent="startFromBar">
+			<!-- name, project and tags for the next timer; while one runs,
+			     starting it stops the running one (task switching, #298) -->
+			<form class="timer-card" :class="{ 'switch-bar': isRunning }" @submit.prevent="startFromBar">
 				<NcTextField v-model="newTimer.name"
 					class="timer-name"
-					label="What are you working on?" />
+					:label="isRunning ? 'Switch to…' : 'What are you working on?'" />
 				<NcSelect v-model="newTimer.project"
 					:options="projects"
 					label="name"
@@ -51,9 +52,11 @@
 					multiple
 					placeholder="Tags"
 					class="timer-select" />
-				<NcButton variant="primary" type="submit">
-					<template #icon><span class="icon-play-white" /></template>
-					Start
+				<NcButton :variant="isRunning ? 'secondary' : 'primary'"
+					type="submit"
+					:title="isRunning ? 'Stop the running timer and start this one' : ''">
+					<template #icon><span :class="isRunning ? 'icon-play' : 'icon-play-white'" /></template>
+					{{ isRunning ? 'Switch' : 'Start' }}
 				</NcButton>
 			</form>
 
@@ -488,21 +491,26 @@ export default {
 		isRunningItem(item) {
 			return Number(item.running) === 1
 		},
+		// Starts the next timer; a running one is stopped first, keeping its name.
 		async startFromBar() {
 			const { name, project, tags } = this.newTimer
+			if (this.isRunning && !(await this.stopTimer())) return
 			if (await this.startTimer(name.trim() || 'no description', project?.id, tags.map((t) => t.id).join(','))) {
 				this.newTimer = { name: '', project: null, tags: [] }
 			}
 		},
-		async renameRunning() {
+		// Saves a changed name of the running entry; false if that failed.
+		async renameRunning(reload = true) {
 			const name = this.runningNameDraft
 			this.runningNameDraft = null
-			if (name === null || !this.runningEntry || name.trim() === this.runningEntry.name) return
+			if (name === null || !this.runningEntry || name.trim() === this.runningEntry.name) return true
 			try {
 				await apiPost(`/update-work-interval/${this.runningEntry.id}`, { name: name.trim() || 'no description' })
-				await this.loadWorkIntervals()
+				if (reload) await this.loadWorkIntervals()
+				return true
 			} catch (e) {
 				showError(e.message)
+				return false
 			}
 		},
 		// true if the timer started
@@ -519,23 +527,22 @@ export default {
 				return false
 			}
 		},
+		// true if the timer stopped
 		async stopTimer() {
-			// A name being edited is saved with the stop ("no description" keeps
-			// the name): clicking Stop also blurs the field, and both requests
-			// would otherwise race.
-			const name = this.runningNameDraft?.trim() || 'no description'
-			this.runningNameDraft = null
+			// a name still being edited is saved first
+			if (!(await this.renameRunning(false))) return false
 			try {
-				await apiPost(`/stop-timer/${encodeURIComponent(encodeURIComponent(name))}`)
+				// "no description": the entry keeps its name
+				await apiPost('/stop-timer/no%2520description')
 				await this.loadWorkIntervals()
+				return true
 			} catch (e) {
 				showError(e.message)
+				return false
 			}
 		},
 		async resume(item) {
-			if (this.isRunning) {
-				await this.stopTimer()
-			}
+			if (this.isRunning && !(await this.stopTimer())) return
 			await this.startTimer(item.name, item.projectId, item.tags.map((t) => t.id).join(','))
 		},
 		openEditNameDetails(item) {
@@ -704,6 +711,10 @@ export default {
 .timer-select {
 	flex: 0 1 200px;
 	min-width: 160px;
+}
+.switch-bar {
+	margin-top: 8px;
+	border-style: dashed;
 }
 .running-card {
 	border-color: var(--color-primary-element);
