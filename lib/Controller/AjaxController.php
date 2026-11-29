@@ -409,8 +409,12 @@ class AjaxController extends Controller {
 		foreach($running as $r){
 			$r->setRunning(0);
 			$r->setDuration($now - $r->start);
-			if ($name != 'no description')
+			// The name only names an entry that has none yet; an existing name
+			// is kept (#213), e.g. when a client sends its input field's text.
+			$hasName = trim((string)$r->name) !== '' && $r->name !== 'no description';
+			if ($name != 'no description' && trim($name) !== '' && !$hasName) {
 				$r->setName($name);
+			}
 			$this->workIntervalMapper->update($r);
 		}
 		return new JSONResponse(["WorkIntervals" => json_decode(json_encode($running), true)]);
