@@ -14,7 +14,7 @@
 				<option value="Weekly">Weekly</option>
 				<option value="Monthly">Monthly</option>
 			</select>
-			<NcButton type="primary" native-type="submit">Add goal</NcButton>
+			<NcButton variant="primary" type="submit">Add goal</NcButton>
 		</form>
 
 		<table class="entity-table">
@@ -50,7 +50,7 @@
 						<td>{{ goal.totalRemainingHours }}</td>
 					</template>
 					<td>
-						<NcButton type="tertiary" aria-label="Delete" @click="removeGoal(goal)">
+						<NcButton variant="tertiary" aria-label="Delete" @click="removeGoal(goal)">
 							<template #icon><span class="icon-close" /></template>
 						</NcButton>
 					</td>

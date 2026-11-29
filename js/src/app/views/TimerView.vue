@@ -5,9 +5,9 @@
 
 			<form class="top-bar" @submit.prevent="onSubmitWorkInput">
 				<NcTextField v-model="workInput" style="width: 320px;" label="What have you done?" placeholder="What have you done?" />
-				<NcButton type="primary" native-type="submit">{{ isRunning ? 'Stop' : 'Start' }}</NcButton>
+				<NcButton variant="primary" type="submit">{{ isRunning ? 'Stop' : 'Start' }}</NcButton>
 				<span v-if="isRunning" class="live-timer">{{ liveTimerText }}</span>
-				<NcButton type="secondary" @click="openManualEntry">Manual entry</NcButton>
+				<NcButton variant="secondary" @click="openManualEntry">Manual entry</NcButton>
 			</form>
 
 			<div class="date-range">
@@ -20,7 +20,7 @@
 				<NcDateTimePicker v-model="rangeTo" type="date" :clearable="false" />
 				<NcButton @click="loadWorkIntervals">Refresh</NcButton>
 				<NcButton v-if="foldableKeys.length"
-					type="tertiary"
+					variant="tertiary"
 					class="fold-all"
 					@click="setAllFolded(!allFolded)">
 					<template #icon><NcIconSvgWrapper :path="allFolded ? chevronRight : chevronDown" /></template>
@@ -50,7 +50,7 @@
 					<tbody v-for="group in day.groups" :key="group.name" :class="{ 'name-group': group.children.length > 1 }">
 						<tr v-if="group.children.length > 1" class="group-row">
 							<td>
-								<NcButton type="tertiary" aria-label="Resume" @click="resume(group.children[0])">
+								<NcButton variant="tertiary" aria-label="Resume" @click="resume(group.children[0])">
 									<template #icon><span class="icon-play" /></template>
 								</NcButton>
 							</td>
@@ -71,7 +71,7 @@
 						</tr>
 							<tr v-for="item in visibleChildren(day, group)" :key="item.id" :class="{ 'in-group': group.children.length > 1 }">
 								<td>
-									<NcButton type="tertiary" aria-label="Resume" @click="resume(item)">
+									<NcButton variant="tertiary" aria-label="Resume" @click="resume(item)">
 										<template #icon><span class="icon-play" /></template>
 									</NcButton>
 								</td>
@@ -109,7 +109,7 @@
 										@blur="commitCost(item)" />
 								</td>
 								<td>
-									<NcButton type="tertiary" aria-label="Delete" @click="removeInterval(item)">
+									<NcButton variant="tertiary" aria-label="Delete" @click="removeInterval(item)">
 										<template #icon><span class="icon-close" /></template>
 									</NcButton>
 								</td>
@@ -133,7 +133,7 @@
 				<h2>Edit entry</h2>
 				<NcTextField v-model="editForm.name" label="Name" />
 				<NcTextField v-model="editForm.details" label="Details" />
-				<NcButton type="primary" @click="saveNameDetails">Save</NcButton>
+				<NcButton variant="primary" @click="saveNameDetails">Save</NcButton>
 			</div>
 		</NcModal>
 
@@ -142,7 +142,7 @@
 				<h2>Edit time</h2>
 				<NcDateTimePicker v-model="timeForm.start" type="datetime" label="Start" append-to-body />
 				<NcDateTimePicker v-model="timeForm.end" type="datetime" label="End" append-to-body />
-				<NcButton type="primary" @click="saveEditTime">Save</NcButton>
+				<NcButton variant="primary" @click="saveEditTime">Save</NcButton>
 			</div>
 		</NcModal>
 
@@ -153,7 +153,7 @@
 				<NcTextField v-model="manualForm.details" label="Details" />
 				<NcDateTimePicker v-model="manualForm.start" type="datetime" label="Start" append-to-body />
 				<NcDateTimePicker v-model="manualForm.end" type="datetime" label="End" append-to-body />
-				<NcButton type="primary" @click="saveManualEntry">Add entry</NcButton>
+				<NcButton variant="primary" @click="saveManualEntry">Add entry</NcButton>
 			</div>
 		</NcModal>
 	</NcAppContent>

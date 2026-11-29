@@ -5,7 +5,7 @@
 
 			<form class="new-item-form" @submit.prevent="addTag">
 				<NcTextField v-model="newTagName" style="width: 260px;" label="New tag name" placeholder="New tag name..." />
-				<NcButton type="primary" native-type="submit">Add tag</NcButton>
+				<NcButton variant="primary" type="submit">Add tag</NcButton>
 			</form>
 
 			<table class="entity-table">
@@ -22,12 +22,12 @@
 						<td>{{ index + 1 }}</td>
 						<td>{{ tag.name }}</td>
 						<td>
-							<NcButton type="tertiary" aria-label="Edit" @click="openEdit(tag)">
+							<NcButton variant="tertiary" aria-label="Edit" @click="openEdit(tag)">
 								<template #icon><span class="icon-rename" /></template>
 							</NcButton>
 						</td>
 						<td>
-							<NcButton type="tertiary" aria-label="Delete" @click="removeTag(tag)">
+							<NcButton variant="tertiary" aria-label="Delete" @click="removeTag(tag)">
 								<template #icon><span class="icon-close" /></template>
 							</NcButton>
 						</td>
@@ -48,7 +48,7 @@
 			<div class="edit-form">
 				<h2>Edit tag</h2>
 				<NcTextField v-model="editName" label="Name" />
-				<NcButton type="primary" @click="saveEdit">Edit tag</NcButton>
+				<NcButton variant="primary" @click="saveEdit">Edit tag</NcButton>
 			</div>
 		</NcModal>
 	</NcAppContent>

@@ -9,7 +9,7 @@
 				<NcColorPicker v-model="newProjectColor" :palette="palette" palette-only>
 					<button type="button" class="color-swatch" :style="{ backgroundColor: newProjectColor }" />
 				</NcColorPicker>
-				<NcButton type="primary" native-type="submit">Add project</NcButton>
+				<NcButton variant="primary" type="submit">Add project</NcButton>
 			</form>
 
 			<NcCheckboxRadioSwitch :model-value="showArchived" @update:model-value="onToggleArchived">
@@ -37,7 +37,7 @@
 						<td>{{ project.locked ? 'Yes' : 'No' }}</td>
 						<td v-if="showArchived">{{ project.archived ? 'Yes' : 'No' }}</td>
 						<td @click.stop>
-							<NcButton v-if="isAdmin" type="tertiary" aria-label="Delete" @click="removeProject(project)">
+							<NcButton v-if="isAdmin" variant="tertiary" aria-label="Delete" @click="removeProject(project)">
 								<template #icon><span class="icon-close" /></template>
 							</NcButton>
 						</td>
@@ -76,8 +76,8 @@
 				<NcCheckboxRadioSwitch v-model="editForm.archived">Archived</NcCheckboxRadioSwitch>
 
 				<div class="edit-actions">
-					<NcButton v-if="isAdmin" type="error" @click="removeProject(editing)">Delete project</NcButton>
-					<NcButton type="primary" @click="saveEdit">Edit project</NcButton>
+					<NcButton v-if="isAdmin" variant="error" @click="removeProject(editing)">Delete project</NcButton>
+					<NcButton variant="primary" @click="saveEdit">Edit project</NcButton>
 				</div>
 			</div>
 		</NcModal>
