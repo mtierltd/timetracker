@@ -3,12 +3,67 @@
 		<div class="view-page">
 			<h1 class="page-title">Timer</h1>
 
-			<form class="top-bar" @submit.prevent="onSubmitWorkInput">
-				<NcTextField v-model="workInput" style="width: 320px;" label="What have you done?" placeholder="What have you done?" />
-				<NcButton variant="primary" type="submit">{{ isRunning ? 'Stop' : 'Start' }}</NcButton>
-				<span v-if="isRunning" class="live-timer">{{ liveTimerText }}</span>
-				<NcButton variant="secondary" @click="openManualEntry">Manual entry</NcButton>
+			<!-- running: the current entry, editable, with its live time and Stop -->
+			<div v-if="isRunning" class="timer-card running-card">
+				<span class="running-dot" aria-hidden="true" />
+				<NcTextField :model-value="runningNameDraft ?? runningEntry.name"
+					class="timer-name"
+					label="Running"
+					@update:model-value="(v) => (runningNameDraft = v)"
+					@keydown.enter.prevent="renameRunning"
+					@blur="renameRunning" />
+				<NcSelect :model-value="projectFor(runningEntry)"
+					:options="projects"
+					label="name"
+					placeholder="Project"
+					class="timer-select"
+					@update:model-value="(p) => updateProject(runningEntry, p)" />
+				<NcSelect :model-value="runningEntry.tags || []"
+					:options="tags"
+					label="name"
+					multiple
+					placeholder="Tags"
+					class="timer-select"
+					@update:model-value="(t) => updateTags(runningEntry, t)" />
+				<div class="running-time">
+					<span class="live-timer">{{ liveTimerText }}</span>
+					<span class="running-since">since {{ formatClock(runningEntry.start) }}</span>
+				</div>
+				<NcButton variant="primary" @click="stopTimer">
+					<template #icon><span class="icon-pause-white" /></template>
+					Stop
+				</NcButton>
+			</div>
+
+			<!-- not running: name, project and tags for the next timer -->
+			<form v-else class="timer-card" @submit.prevent="startFromBar">
+				<NcTextField v-model="newTimer.name"
+					class="timer-name"
+					label="What are you working on?" />
+				<NcSelect v-model="newTimer.project"
+					:options="projects"
+					label="name"
+					placeholder="Project"
+					class="timer-select" />
+				<NcSelect v-model="newTimer.tags"
+					:options="tags"
+					label="name"
+					multiple
+					placeholder="Tags"
+					class="timer-select" />
+				<NcButton variant="primary" type="submit">
+					<template #icon><span class="icon-play-white" /></template>
+					Start
+				</NcButton>
 			</form>
+
+			<div class="add-entry">
+				<NcButton variant="secondary" @click="openManualEntry">
+					<template #icon><span class="icon-add" /></template>
+					Add entry manually
+				</NcButton>
+				<span class="hint">for time you didn't track with the timer</span>
+			</div>
 
 			<div class="date-range">
 				<select class="native-select" @change="applyPreset($event.target.value); $event.target.value = ''">
@@ -69,14 +124,22 @@
 							<td class="group-total">{{ formatDuration(totalOf(group.children)) }}</td>
 							<td colspan="2"></td>
 						</tr>
-							<tr v-for="item in visibleChildren(day, group)" :key="item.id" :class="{ 'in-group': group.children.length > 1 }">
+							<tr v-for="item in visibleChildren(day, group)"
+								:key="item.id"
+								:class="{ 'in-group': group.children.length > 1, 'running-row': isRunningItem(item), 'just-added': item.id === highlightId }">
 								<td>
-									<NcButton variant="tertiary" aria-label="Resume" @click="resume(item)">
+									<NcButton v-if="isRunningItem(item)" variant="tertiary" aria-label="Stop" title="Stop" @click="stopTimer">
+										<template #icon><span class="icon-pause" /></template>
+									</NcButton>
+									<NcButton v-else variant="tertiary" aria-label="Resume" title="Continue this entry" @click="resume(item)">
 										<template #icon><span class="icon-play" /></template>
 									</NcButton>
 								</td>
 								<td class="editable" @click="openEditNameDetails(item)">
-									<div class="wi-name">{{ item.name }}</div>
+									<div class="wi-name">
+										{{ item.name }}
+										<span v-if="isRunningItem(item)" class="running-badge">Running</span>
+									</div>
 									<div v-if="item.details" class="wi-details">{{ item.details }}</div>
 								</td>
 								<td>
@@ -142,19 +205,45 @@
 				<h2>Edit time</h2>
 				<NcDateTimePicker v-model="timeForm.start" type="datetime" label="Start" append-to-body />
 				<NcDateTimePicker v-model="timeForm.end" type="datetime" label="End" append-to-body />
-				<NcButton variant="primary" @click="saveEditTime">Save</NcButton>
+				<p :class="editDuration > 0 ? 'duration-hint' : 'duration-error'">
+					{{ editDuration > 0 ? `Duration: ${formatDuration(editDuration)}` : 'The end must be after the start.' }}
+				</p>
+				<NcButton variant="primary" :disabled="editDuration <= 0" @click="saveEditTime">Save</NcButton>
 			</div>
 		</NcModal>
 
 		<NcModal v-if="manualEntryVisible" size="normal" @close="manualEntryVisible = false">
-			<div class="edit-form">
-				<h2>Manual entry</h2>
-				<NcTextField v-model="manualForm.name" label="Name" />
-				<NcTextField v-model="manualForm.details" label="Details" />
-				<NcDateTimePicker v-model="manualForm.start" type="datetime" label="Start" append-to-body />
-				<NcDateTimePicker v-model="manualForm.end" type="datetime" label="End" append-to-body />
-				<NcButton variant="primary" @click="saveManualEntry">Add entry</NcButton>
-			</div>
+			<form class="edit-form" @submit.prevent="saveManualEntry">
+				<h2>Add entry</h2>
+				<NcTextField v-model="manualForm.name" label="What did you work on?" />
+				<NcTextField v-model="manualForm.details" label="Details (optional)" />
+				<div class="form-row">
+					<NcSelect v-model="manualForm.project"
+						:options="projects"
+						label="name"
+						input-label="Project"
+						placeholder="No project"
+						append-to-body />
+					<NcSelect v-model="manualForm.tags"
+						:options="tags"
+						label="name"
+						multiple
+						input-label="Tags"
+						placeholder="No tags"
+						append-to-body />
+				</div>
+				<div class="form-row">
+					<NcDateTimePicker v-model="manualForm.start" type="datetime" label="Start" :clearable="false" append-to-body />
+					<NcDateTimePicker v-model="manualForm.end" type="datetime" label="End" :clearable="false" append-to-body />
+				</div>
+				<p :class="manualDuration > 0 ? 'duration-hint' : 'duration-error'">
+					{{ manualDuration > 0 ? `Duration: ${formatDuration(manualDuration)}` : 'The end must be after the start.' }}
+				</p>
+				<div class="form-actions">
+					<NcButton variant="tertiary" @click="manualEntryVisible = false">Cancel</NcButton>
+					<NcButton variant="primary" type="submit" :disabled="manualDuration <= 0">Add entry</NcButton>
+				</div>
+			</form>
 		</NcModal>
 	</NcAppContent>
 </template>
@@ -232,7 +321,12 @@ export default {
 			chevronRight: CHEVRON_RIGHT,
 			// groups are unfolded unless listed here
 			foldedKeys: readFolded(),
-			workInput: '',
+			// the next timer's name, project and tags
+			newTimer: { name: '', project: null, tags: [] },
+			// the running entry's name while it's being edited
+			runningNameDraft: null,
+			// a just added entry, highlighted for a moment
+			highlightId: null,
 			days: {},
 			running: [],
 			projects: [],
@@ -248,7 +342,7 @@ export default {
 			editingTimeItem: null,
 			timeForm: { start: null, end: null },
 			manualEntryVisible: false,
-			manualForm: { name: '', details: '', start: null, end: null },
+			manualForm: { name: '', details: '', project: null, tags: [], start: null, end: null },
 			costDrafts: {},
 			costStatus: {},
 			confirmVisible: false,
@@ -270,6 +364,29 @@ export default {
 		isRunning() {
 			return this.running.length > 0
 		},
+		// The running entry with its tags from the list; if it started before
+		// the shown range, the server's plain entry.
+		runningEntry() {
+			if (!this.isRunning) return null
+			const id = this.running[0].id
+			for (const day of Object.values(this.days)) {
+				for (const group of Object.values(day)) {
+					const found = group.children.find((item) => item.id === id)
+					if (found) return found
+				}
+			}
+			return { ...this.running[0], tags: [] }
+		},
+		// seconds between the edited times
+		editDuration() {
+			const { start, end } = this.timeForm
+			return start && end ? Math.round((end - start) / 1000) : 0
+		},
+		// seconds between the manual entry's start and end
+		manualDuration() {
+			const { start, end } = this.manualForm
+			return start && end ? Math.round((end - start) / 1000) : 0
+		},
 		// The server already groups by day and name; order groups by their newest entry.
 		groupedDays() {
 			return Object.entries(this.days).map(([label, nameGroups]) => {
@@ -288,9 +405,11 @@ export default {
 	},
 	beforeUnmount() {
 		clearInterval(this.liveTimerInterval)
+		clearTimeout(this.highlightTimeout)
 	},
 	methods: {
 		formatDuration,
+		formatClock,
 		groupKey(day, group) {
 			return `${day.label}\u0000${group.name}`
 		},
@@ -366,29 +485,48 @@ export default {
 			tick()
 			this.liveTimerInterval = setInterval(tick, 1000)
 		},
-		async onSubmitWorkInput() {
-			if (this.isRunning) {
-				await this.stopTimer()
-			} else {
-				await this.startTimer(this.workInput.trim() || 'no description')
+		isRunningItem(item) {
+			return Number(item.running) === 1
+		},
+		async startFromBar() {
+			const { name, project, tags } = this.newTimer
+			if (await this.startTimer(name.trim() || 'no description', project?.id, tags.map((t) => t.id).join(','))) {
+				this.newTimer = { name: '', project: null, tags: [] }
 			}
 		},
+		async renameRunning() {
+			const name = this.runningNameDraft
+			this.runningNameDraft = null
+			if (name === null || !this.runningEntry || name.trim() === this.runningEntry.name) return
+			try {
+				await apiPost(`/update-work-interval/${this.runningEntry.id}`, { name: name.trim() || 'no description' })
+				await this.loadWorkIntervals()
+			} catch (e) {
+				showError(e.message)
+			}
+		},
+		// true if the timer started
 		async startTimer(name, projectId, tagIds) {
 			try {
 				await apiPost(`/start-timer/${encodeURIComponent(encodeURIComponent(name))}`, {
 					projectId: projectId ?? '',
 					tags: tagIds ?? '',
 				})
-				this.workInput = ''
 				await this.loadWorkIntervals()
+				return true
 			} catch (e) {
 				showError(e.message)
+				return false
 			}
 		},
 		async stopTimer() {
+			// A name being edited is saved with the stop ("no description" keeps
+			// the name): clicking Stop also blurs the field, and both requests
+			// would otherwise race.
+			const name = this.runningNameDraft?.trim() || 'no description'
+			this.runningNameDraft = null
 			try {
-				await apiPost(`/stop-timer/${encodeURIComponent(encodeURIComponent(this.workInput.trim() || 'no description'))}`)
-				this.workInput = ''
+				await apiPost(`/stop-timer/${encodeURIComponent(encodeURIComponent(name))}`)
 				await this.loadWorkIntervals()
 			} catch (e) {
 				showError(e.message)
@@ -448,10 +586,23 @@ export default {
 				showError(e.message)
 			}
 		},
+		// Default times: until now (rounded down to 5 minutes), from the end
+		// of today's last finished entry, or one hour.
 		openManualEntry() {
-			const now = new Date()
-			this.manualForm = { name: '', details: '', start: now, end: now }
+			const end = new Date()
+			end.setSeconds(0, 0)
+			end.setMinutes(end.getMinutes() - end.getMinutes() % 5)
+			const todayStart = startOfDay(end).getTime() / 1000
+			const lastEnd = Math.max(0, ...this.allEntries()
+				.filter((item) => !this.isRunningItem(item) && item.start >= todayStart)
+				.map((item) => item.start + (item.duration || 0)))
+			const endTs = end.getTime() / 1000
+			const start = lastEnd > 0 && lastEnd < endTs ? new Date(lastEnd * 1000) : new Date(end.getTime() - 3600 * 1000)
+			this.manualForm = { name: '', details: '', project: null, tags: [], start, end }
 			this.manualEntryVisible = true
+		},
+		allEntries() {
+			return Object.values(this.days).flatMap((day) => Object.values(day).flatMap((group) => group.children))
 		},
 		openEditTime(item) {
 			this.editingTimeItem = item
@@ -476,20 +627,34 @@ export default {
 			}
 		},
 		async saveManualEntry() {
+			const form = this.manualForm
+			if (this.manualDuration <= 0) return
 			try {
-				await apiPost(`/add-work-interval/${encodeURIComponent(encodeURIComponent(this.manualForm.name))}`, {
-					start: formatForApi(this.manualForm.start),
-					end: formatForApi(this.manualForm.end),
+				const before = new Set(this.allEntries().map((item) => item.id))
+				await apiPost(`/add-work-interval/${encodeURIComponent(encodeURIComponent(form.name.trim() || 'no description'))}`, {
+					start: formatForApi(form.start),
+					end: formatForApi(form.end),
 					// the offsets on these dates, not today's (#151)
-					tzoffset: this.manualForm.start.getTimezoneOffset(),
-					tzoffsetEnd: this.manualForm.end.getTimezoneOffset(),
-					details: this.manualForm.details,
+					tzoffset: form.start.getTimezoneOffset(),
+					tzoffsetEnd: form.end.getTimezoneOffset(),
+					details: form.details,
+					projectId: form.project?.id ?? '',
+					tagId: form.tags.map((t) => t.id).join(','),
 				})
 				this.manualEntryVisible = false
+				// show the entry's day, even if it's outside the shown range
+				if (startOfDay(form.start) < startOfDay(this.rangeFrom)) this.rangeFrom = startOfDay(form.start)
+				if (startOfDay(form.start) > startOfDay(this.rangeTo)) this.rangeTo = form.start
 				await this.loadWorkIntervals()
+				this.highlight(this.allEntries().find((item) => !before.has(item.id))?.id)
 			} catch (e) {
 				showError(e.message)
 			}
+		},
+		highlight(id) {
+			this.highlightId = id ?? null
+			clearTimeout(this.highlightTimeout)
+			this.highlightTimeout = setTimeout(() => { this.highlightId = null }, 3000)
 		},
 		confirm(message) {
 			this.confirmMessage = message
@@ -519,19 +684,89 @@ export default {
 .view-page {
 	padding: 50px 20px 20px;
 }
-.top-bar {
+.timer-card {
 	display: flex;
 	align-items: center;
 	gap: 12px;
-	padding-bottom: 12px;
 	flex-wrap: wrap;
+	padding: 12px 16px;
+	border: 1px solid var(--color-border);
+	border-radius: var(--border-radius-large, 12px);
+	background-color: var(--color-main-background);
 }
-.top-bar :deep(button) {
+.timer-card :deep(button) {
 	flex-shrink: 0;
+}
+.timer-name {
+	flex: 1 1 260px;
+	min-width: 200px;
+}
+.timer-select {
+	flex: 0 1 200px;
+	min-width: 160px;
+}
+.running-card {
+	border-color: var(--color-primary-element);
+	background-color: var(--color-primary-element-light);
+}
+.running-dot {
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	background-color: var(--color-error);
+	animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+	50% { opacity: 0.3; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.running-dot { animation: none; }
+}
+.running-time {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	line-height: 1.2;
 }
 .live-timer {
 	font-family: monospace;
-	font-size: 1.2em;
+	font-size: 1.5em;
+	font-weight: bold;
+	font-variant-numeric: tabular-nums;
+}
+.running-since {
+	font-size: 0.85em;
+	color: var(--color-text-maxcontrast);
+}
+.add-entry {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 0 16px;
+}
+.hint {
+	color: var(--color-text-maxcontrast);
+	font-size: 0.9em;
+}
+.running-row td {
+	background-color: var(--color-primary-element-light);
+}
+.running-badge {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 0 8px;
+	border-radius: var(--border-radius-pill, 12px);
+	background-color: var(--color-primary-element);
+	color: var(--color-primary-element-text);
+	font-size: 0.8em;
+	font-weight: normal;
+	line-height: 1.6;
+}
+.just-added td {
+	animation: just-added 3s ease-out;
+}
+@keyframes just-added {
+	0%, 40% { background-color: var(--color-success-hover, var(--color-background-hover)); }
 }
 .date-range {
 	display: flex;
@@ -641,5 +876,24 @@ export default {
 	flex-direction: column;
 	gap: 12px;
 	min-width: 340px;
+}
+.form-row {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.form-row > * {
+	flex: 1 1 200px;
+}
+.duration-hint {
+	color: var(--color-text-maxcontrast);
+}
+.duration-error {
+	color: var(--color-error-text, var(--color-error));
+}
+.form-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
 }
 </style>
