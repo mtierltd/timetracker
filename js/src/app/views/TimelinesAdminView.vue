@@ -38,15 +38,15 @@
 		</div>
 
 		<NcModal v-if="editing" @close="editing = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="saveStatus">
 				<h2>Edit timeline status</h2>
 				<select v-model="editStatus" class="native-select">
 					<option value="pending">Pending</option>
 					<option value="approved">Approved</option>
 					<option value="rejected">Rejected</option>
 				</select>
-				<NcButton variant="primary" @click="saveStatus">Edit timeline</NcButton>
-			</div>
+				<NcButton variant="primary" type="submit">Edit timeline</NcButton>
+			</form>
 		</NcModal>
 	</NcAppContent>
 </template>

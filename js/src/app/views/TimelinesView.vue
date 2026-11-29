@@ -110,13 +110,13 @@
 			]" />
 
 		<NcModal v-if="emailing" @close="emailing = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="sendEmail">
 				<h2>Email timeline</h2>
 				<NcTextField v-model="emailForm.email" label="Email address(es), separated by ;" />
 				<NcTextField v-model="emailForm.subject" label="Subject" />
 				<NcTextField v-model="emailForm.content" label="Message" />
-				<NcButton variant="primary" @click="sendEmail">Send</NcButton>
-			</div>
+				<NcButton variant="primary" type="submit">Send</NcButton>
+			</form>
 		</NcModal>
 	</NcAppContent>
 </template>

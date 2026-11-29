@@ -4,6 +4,9 @@ namespace  OCA\TimeTracker\Db;
 
 use OCP\AppFramework\Db\Entity;
 
+/**
+ * @method void setAdmin(int $admin)
+ */
 class UserToProject extends Entity {
 
     public $id;

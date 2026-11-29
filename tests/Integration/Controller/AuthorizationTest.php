@@ -195,6 +195,68 @@ class AuthorizationTest extends TestCase {
 		$this->assertContains($timeline->getId(), array_column($this->as('admin')->getTimelinesAdmin()->getData()['Timelines'], 'id'));
 	}
 
+	/** #359 */
+	public function testDeletingAMissingOrOtherUsersTimelineGives404(): void {
+		$timeline = $this->timeline($this->alice);
+		$this->assertNotFound($this->as($this->bob)->deleteTimeline($timeline->getId()));
+		$this->assertNotNull(\OCP\Server::get(TimelineMapper::class)->find($timeline->getId()));
+
+		$this->as($this->alice)->deleteTimeline($timeline->getId());
+		// already deleted, e.g. in another tab
+		$this->assertNotFound($this->as($this->alice)->deleteTimeline($timeline->getId()));
+	}
+
+	/** #360, #367 */
+	public function testTimelineDownloads(): void {
+		$timeline = $this->timeline($this->alice);
+		$csv = $this->as($this->alice)->downloadTimeline($timeline->getId())->render();
+		$this->assertStringStartsWith("id,\"User Uid\",Name,", $csv);
+		$this->assertStringContainsString("\"'=HYPERLINK(\"\"x\"\")\"", $csv);
+		$this->assertStringContainsString('TOTAL', $csv);
+
+		// an empty timeline: the header and a total, not a blank response
+		$empty = new Timeline();
+		$empty->setUserUid($this->alice);
+		$empty->setStatus('pending');
+		$empty->setCreatedAt(time());
+		$empty->setTotalDuration(0);
+		$empty = \OCP\Server::get(TimelineMapper::class)->insert($empty);
+		$this->created['timetracker_timeline'][] = $empty->getId();
+		$lines = array_values(array_filter(explode("\n", $this->as($this->alice)->downloadTimeline($empty->getId())->render())));
+		$this->assertCount(2, $lines);
+		$this->assertStringStartsWith('TOTAL,', $lines[1]);
+	}
+
+	/** #361 */
+	public function testReportFiltersOfOnlyInaccessibleIdsMatchNothing(): void {
+		$this->entry($this->alice, 'Alice work');
+		$bobsProject = $this->project('Bob project ' . $this->bob, $this->bob);
+		$params = ['from' => 0, 'to' => time() + 3600, 'group1' => 'none', 'group2' => 'none', 'timegroup' => 'none'];
+
+		$this->assertContains('Alice work', array_column($this->as($this->alice, $params)->getReport()->getData()['items'], 'name'));
+		$filtered = $params + ['filterProjectId' => (string)$bobsProject->getId()];
+		$this->assertSame([], $this->as($this->alice, $filtered)->getReport()->getData()['items']);
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->as($this->alice, $filtered)->postTimeline()->getStatus());
+	}
+
+	/** #364, #145 */
+	public function testEditingProjectMembersKeepsTheCreator(): void {
+		$project = $this->project('Locked project ' . $this->alice, $this->alice);
+		$links = fn () => array_map(fn ($l) => [$l->userUid, (int)$l->admin],
+			\OCP\Server::get(UserToProjectMapper::class)->findAllForProject($project->getId()));
+
+		// an empty member list (e.g. the user list didn't load) keeps the creator as admin
+		$this->as('admin', ['locked' => '1', 'allowedUsers' => ''])->editProject($project->getId());
+		$this->assertSame([[$this->alice, 1]], $links());
+
+		$this->as('admin', ['allowedUsers' => $this->bob])->editProject($project->getId());
+		$members = $links();
+		sort($members);
+		$expected = [[$this->alice, 1], [$this->bob, 0]];
+		sort($expected);
+		$this->assertSame($expected, $members);
+	}
+
 	public function testEmailTimelineValidatesRecipients(): void {
 		$timeline = $this->timeline($this->alice);
 		$mail = fn ($email) => $this->as($this->alice, ['email' => $email, 'subject' => 'Timeline', 'content' => 'Hi'])->emailTimeline($timeline->getId());

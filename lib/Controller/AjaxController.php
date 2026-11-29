@@ -7,6 +7,7 @@ use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\IRequest;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\Http\DataDownloadResponse;
 use OCP\AppFramework\Controller;
 use OCP\IDBConnection;
 use OCP\IGroupManager;
@@ -782,16 +783,29 @@ class AjaxController extends Controller {
 			$this->tagMapper->allowedTags($id, $a);
 		}
 		if (isset($this->request->allowedUsers) && $this->isThisAdminUser()){
-			$allowedUsers = $this->request->allowedUsers;
-			$a = explode(',',$allowedUsers);
-			$this->userToProjectMapper->deleteAllForProject($id);
-			foreach($a as $u){
-				if (empty($u))
-					continue;
+			// The members are updated, not re-created: links that stay keep
+			// their admin flag, and the creator always stays a member, so an
+			// empty list (e.g. if the user list didn't load) can't lock
+			// everyone out (#364, #145).
+			$wanted = array_filter(array_map('trim', explode(',', (string)$this->request->allowedUsers)), fn ($u) => $u !== '');
+			if ($p->createdByUserUid) {
+				$wanted[] = $p->createdByUserUid;
+			}
+			$wanted = array_values(array_unique($wanted));
+			$existing = [];
+			foreach ($this->userToProjectMapper->findAllForProject($id) as $link) {
+				if (in_array($link->userUid, $wanted, true)) {
+					$existing[] = $link->userUid;
+				} else {
+					$this->userToProjectMapper->delete($link);
+				}
+			}
+			foreach (array_diff($wanted, $existing) as $u) {
 				$up = new UserToProject();
 				$up->setUserUid($u);
 				$up->setProjectId($id);
 				$up->setAccess(1);
+				$up->setAdmin($u === $p->createdByUserUid ? 1 : 0);
 				$up->setCreatedAt(time());
 				$this->userToProjectMapper->insert($up);
 			}
@@ -1028,6 +1042,9 @@ class AjaxController extends Controller {
 			$filterClientId = [];
 		}
 
+		$requestedProjects = $filterProjectId !== [];
+		$requestedClients = $filterClientId !== [];
+
 		// Only admins may report on other users.
 		if ($name == '' || !$this->isThisAdminUser()){
 			$name = $this->userId;
@@ -1052,6 +1069,11 @@ class AjaxController extends Controller {
 				$filterProjectId = array_intersect($filterProjectId, $allowedProjectsId);
 			}
 
+		}
+		// A filter of only inaccessible IDs leaves an empty list, which the
+		// report treats as "no filter": nothing matches instead (#361).
+		if ($filterProjectId === [] && $requestedProjects || $filterClientId === [] && $requestedClients) {
+			return new JSONResponse(["items" => [], 'total' => 0]);
 		}
 
 		$filterTagId = [];
@@ -1082,6 +1104,9 @@ class AjaxController extends Controller {
 			$filterClientId = [];
 		}
 
+		$requestedProjects = $filterProjectId !== [];
+		$requestedClients = $filterClientId !== [];
+
 		// Only admins may report on other users.
 		if ($name == '' || !$this->isThisAdminUser()){
 			$name = $this->userId;
@@ -1106,6 +1131,11 @@ class AjaxController extends Controller {
 				$filterProjectId = array_intersect($filterProjectId, $allowedProjectsId);
 			}
 
+		}
+		// A filter of only inaccessible IDs leaves an empty list, which the
+		// report treats as "no filter": nothing matches instead (#361).
+		if ($filterProjectId === [] && $requestedProjects || $filterClientId === [] && $requestedClients) {
+			return new JSONResponse(["Error" => "None of the chosen projects or clients is available"], Http::STATUS_BAD_REQUEST);
 		}
 
 		$filterTagId = [];
@@ -1262,37 +1292,42 @@ class AjaxController extends Controller {
 	 * @NoCSRFRequired
 	 */
 	public function downloadTimeline($id){
-		if ($this->viewableTimeline($id) === null) {
+		$timeline = $this->viewableTimeline($id);
+		if ($timeline === null) {
 			return $this->notFound();
 		}
 		$id = (int)$id;
-		$te = $this->timelineEntryMapper->findTimelineEntries($id);
-		if (count($te) == 0){ // nothing to send
-			exit(0);
-		}
+		// an empty timeline gives the header row and a total of 00:00:00 (#360)
+		$csv = $this->timelineCsv($this->timelineEntryMapper->findTimelineEntries($id));
+		return new DataDownloadResponse($csv, 'timeline-' . $timeline->userUid . '-' . $id . '.csv', 'text/csv; charset=utf-8');
+	}
 
-		$user = $te[0]->userUid;
-
-		// output headers so that the file is downloaded rather than displayed
-		header('Content-Type: text/csv; charset=utf-8');
-		header('Content-Disposition: attachment; filename=timeline-'.$user.'-'.$id.'.csv');
-
-		// create a file pointer connected to the output stream
-		$output = fopen('php://output', 'w');
-
-		// output the column headings
-		fputcsv($output, array('id', 'User Uid', 'Name', 'Project Name', 'Client Name', 'Time Interval', 'Total Duration', 'Cost'));
+	/**
+	 * A timeline's entries as CSV: a header row, one row per entry and a
+	 * total. Cells that a spreadsheet would read as a formula are escaped
+	 * (csvCell()).
+	 *
+	 * @param TimelineEntry[] $entries
+	 */
+	private function timelineCsv(array $entries): string {
+		// built in memory: no temporary file
+		$output = fopen('php://temp', 'w+');
+		// "escape" is passed explicitly: its default is deprecated in PHP 8.4
+		// and will change; "\\" keeps the output as before (#367)
+		$put = fn (array $row) => fputcsv($output, $row, ',', '"', '\\');
+		$put(['id', 'User Uid', 'Name', 'Project Name', 'Client Name', 'Time Interval', 'Total Duration', 'Cost']);
 		$totalDuration = 0;
 		$totalCost = 0;
-		foreach($te as $t){
-
-				fputcsv($output, array_map([self::class, 'csvCell'], [$t->id, $t->userUid, $t->name, $t->projectName, $t->clientName, $t->timeInterval, $this->secondsToTime($t->totalDuration), $this->formatCost($t->cost)]));
-				$totalDuration += $t->totalDuration;
-				$totalCost += (int)$t->cost;
+		foreach ($entries as $t) {
+			$put(array_map([self::class, 'csvCell'], [$t->id, $t->userUid, $t->name, $t->projectName, $t->clientName, $t->timeInterval, $this->secondsToTime($t->totalDuration), $this->formatCost($t->cost)]));
+			$totalDuration += $t->totalDuration;
+			$totalCost += (int)$t->cost;
 		}
-		fputcsv($output, ['TOTAL', '', '', '', '', '', $this->secondsToTime($totalDuration), $this->formatCost($totalCost)]);
+		$put(['TOTAL', '', '', '', '', '', $this->secondsToTime($totalDuration), $this->formatCost($totalCost)]);
+		rewind($output);
+		$csv = stream_get_contents($output);
 		fclose($output);
-		exit(0);
+		return $csv;
 	}
 
 
@@ -1318,10 +1353,12 @@ class AjaxController extends Controller {
 	 */
 
 	public function deleteTimeline($id) {
-		$tl = $this->timelineMapper->find($id);
-		if ($tl->userUid == $this->userId){
-			$this->timelineMapper->delete($tl);
+		// a timeline that doesn't exist (any more) or isn't the user's: 404 (#359)
+		$tl = $this->findOrNull(fn () => $this->timelineMapper->find((int)$id));
+		if ($tl === null || $tl->userUid !== $this->userId) {
+			return $this->notFound();
 		}
+		$this->timelineMapper->delete($tl);
 		return $this->getTimelines();
 	}
 
@@ -1354,26 +1391,7 @@ class AjaxController extends Controller {
 		$subject = (string)$this->request->subject;
 		$content = (string)$this->request->content;
 
-		// built in memory: no temporary file
-		$output = fopen('php://temp', 'w+');
-		//$path = stream_get_meta_data($output)['uri'];
-		// output the column headings
-		fputcsv($output, array('id', 'User Uid', 'Name', 'Project Name', 'Client Name', 'Time Interval', 'Total Duration', 'Cost'));
-		$totalDuration = 0;
-		$totalCost = 0;
-		foreach($te as $t){
-
-				fputcsv($output, array_map([self::class, 'csvCell'], [$t->id, $t->userUid, $t->name, $t->projectName, $t->clientName, $t->timeInterval, $this->secondsToTime($t->totalDuration), $this->formatCost($t->cost)]));
-				$totalDuration += $t->totalDuration;
-				$totalCost += (int)$t->cost;
-		}
-		fputcsv($output, ['TOTAL', '', '', '', '', '', $this->secondsToTime($totalDuration), $this->formatCost($totalCost)]);
-
-
-
-		rewind($output);
-		$csv = stream_get_contents($output);
-		fclose($output);
+		$csv = $this->timelineCsv($te);
 
 		$mailer = $this->mailer;
 		$message = $mailer->createMessage();

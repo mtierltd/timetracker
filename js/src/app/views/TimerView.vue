@@ -195,24 +195,24 @@
 			]" />
 
 		<NcModal v-if="editingItem" @close="editingItem = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="saveNameDetails">
 				<h2>Edit entry</h2>
 				<NcTextField v-model="editForm.name" label="Name" />
 				<NcTextField v-model="editForm.details" label="Details" />
-				<NcButton variant="primary" @click="saveNameDetails">Save</NcButton>
-			</div>
+				<NcButton variant="primary" type="submit">Save</NcButton>
+			</form>
 		</NcModal>
 
 		<NcModal v-if="editingTimeItem" size="normal" @close="editingTimeItem = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="saveEditTime">
 				<h2>Edit time</h2>
 				<NcDateTimePicker v-model="timeForm.start" type="datetime" label="Start" append-to-body />
 				<NcDateTimePicker v-model="timeForm.end" type="datetime" label="End" append-to-body />
 				<p :class="editDuration > 0 ? 'duration-hint' : 'duration-error'">
 					{{ editDuration > 0 ? `Duration: ${formatDuration(editDuration)}` : 'The end must be after the start.' }}
 				</p>
-				<NcButton variant="primary" :disabled="editDuration <= 0" @click="saveEditTime">Save</NcButton>
-			</div>
+				<NcButton variant="primary" :disabled="editDuration <= 0" type="submit">Save</NcButton>
+			</form>
 		</NcModal>
 
 		<NcModal v-if="manualEntryVisible" size="normal" @close="manualEntryVisible = false">

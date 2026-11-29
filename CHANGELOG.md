@@ -8,6 +8,11 @@ minor releases add features, major releases contain breaking changes
 ## Unreleased
 
 ### Fixed
+- Timelines: downloading an empty timeline gave a blank response; it now gives the header row and a total (#360). Deleting a timeline that no longer exists gave a server error (#359). No more PHP 8.4 deprecation notices in CSV exports (#367).
+- Reports and timelines: a project or client filter of only inaccessible projects or clients was ignored and showed all of the user's entries (#361).
+- Projects: saving a locked project could remove all its members, for example when the user list didn't load; members also lost their admin flag. The creator now always stays a member (#145, #364).
+- Error messages show the server's explanation instead of "Request failed with status code …" (#366).
+- Enter saves in the edit dialogs (#110).
 - Timer: stopping a timer no longer renames an entry that already has a name, e.g. to the text of the input field (#213, #298). Entries without a name ("no description") can still be named when stopped.
 - Timer: "Manual entry" started a timer as well, so two entries were created. Buttons also had the wrong look (#370).
 - Manual entries and time edits are refused if the end isn't after the start; the dialog opened with start = end, which saved entries of 0 minutes (#370).
