@@ -5,7 +5,9 @@ All notable changes to Time Tracker are listed here. Versions follow
 minor releases add features, major releases contain breaking changes
 (see [RELEASING.md](RELEASING.md)).
 
-## Unreleased
+## 1.1.0 – 2026-11-29
+
+Requires Nextcloud 33 to 35. A redesigned Timer view: choose project and tags before starting, switch tasks while a timer runs, and a new dialog for adding entries manually.
 
 ### Fixed
 - Timelines: downloading an empty timeline gave a blank response; it now gives the header row and a total (#360). Deleting a timeline that no longer exists gave a server error (#359). No more PHP 8.4 deprecation notices in CSV exports (#367).
@@ -21,6 +23,7 @@ minor releases add features, major releases contain breaking changes
 - Timer: switch tasks without stopping first. While a timer runs, the bar below it starts the next one: typing a name and pressing Enter (or "Switch") stops the running entry, keeping its name, and starts the new one (#298).
 - Timer: choose project and tags before starting a timer; the running timer is shown in a card where its name, project and tags can be changed, and is marked in the list. "Add entry manually" opens a dialog with project, tags, suggested times and the duration, and highlights the new entry (#370).
 - Requires Nextcloud 33 to 35 and PHP 8.2 or newer (#329). Nextcloud 31 and 32 are no longer maintained by Nextcloud; instances on those versions stay on 1.0.3.
+- Updated the frontend and development dependencies (#333).
 
 ## 1.0.3 – 2026-11-22
 
