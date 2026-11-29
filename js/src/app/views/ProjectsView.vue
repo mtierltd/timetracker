@@ -55,7 +55,7 @@
 			]" />
 
 		<NcModal v-if="editing" size="large" @close="editing = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="saveEdit">
 				<h2>Edit project</h2>
 				<NcTextField v-model="editForm.name" label="Name" />
 				<NcSelect v-model="editForm.client" :options="clients" label="name" placeholder="Client" />
@@ -78,9 +78,9 @@
 
 				<div class="edit-actions">
 					<NcButton v-if="isAdmin" variant="error" @click="removeProject(editing)">Delete project</NcButton>
-					<NcButton variant="primary" @click="saveEdit">Edit project</NcButton>
+					<NcButton variant="primary" type="submit">Edit project</NcButton>
 				</div>
-			</div>
+			</form>
 		</NcModal>
 	</NcAppContent>
 </template>

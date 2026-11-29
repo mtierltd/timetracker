@@ -45,11 +45,11 @@
 			]" />
 
 		<NcModal v-if="editing" @close="editing = null">
-			<div class="edit-form">
+			<form class="edit-form" @submit.prevent="saveEdit">
 				<h2>Edit tag</h2>
 				<NcTextField v-model="editName" label="Name" />
-				<NcButton variant="primary" @click="saveEdit">Edit tag</NcButton>
-			</div>
+				<NcButton variant="primary" type="submit">Edit tag</NcButton>
+			</form>
 		</NcModal>
 	</NcAppContent>
 </template>
