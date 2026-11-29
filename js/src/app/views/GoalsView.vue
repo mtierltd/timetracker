@@ -106,6 +106,10 @@ export default {
 			this.projects = data.Projects || []
 		},
 		async addGoal() {
+			if (!this.newGoalProject) {
+				showError('Please choose a project')
+				return
+			}
 			if (!this.newGoalHours.trim()) return
 			try {
 				await apiPost('/add-goal', {
