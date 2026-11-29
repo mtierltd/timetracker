@@ -70,7 +70,8 @@
 					<NcCheckboxRadioSwitch v-model="editForm.locked">Locked</NcCheckboxRadioSwitch>
 					<template v-if="editForm.locked">
 						<NcSelect v-model="editForm.allowedTags" :options="tags" label="name" multiple placeholder="Allowed tags" />
-						<NcSelect v-model="editForm.allowedUsers" :options="users" label="displayname" multiple placeholder="Allowed users" />
+						<NcSelect v-if="usersLoaded" v-model="editForm.allowedUsers" :options="users" label="displayname" multiple placeholder="Allowed users" />
+						<p v-else class="users-error">The user list couldn't be loaded, so the allowed users can't be changed right now.</p>
 					</template>
 				</template>
 				<NcCheckboxRadioSwitch v-model="editForm.archived">Archived</NcCheckboxRadioSwitch>
@@ -113,6 +114,7 @@ export default {
 			clients: [],
 			tags: [],
 			users: [],
+			usersLoaded: false,
 			showArchived: false,
 			newProjectName: '',
 			newProjectClient: null,
@@ -148,8 +150,10 @@ export default {
 					headers: { 'OCS-APIRequest': 'true' },
 				})
 				this.users = Object.values(data.ocs?.data?.users || {})
+				this.usersLoaded = true
 			} catch (e) {
 				this.users = []
+				this.usersLoaded = false
 			}
 		},
 		async onToggleArchived(value) {
@@ -190,8 +194,11 @@ export default {
 					color: this.editForm.color,
 					locked: this.editForm.locked ? '1' : '0',
 					archived: this.editForm.archived ? '1' : '0',
-					allowedTags: this.editForm.allowedTags.map((t) => t.id).join(','),
-					allowedUsers: this.editForm.allowedUsers.map((u) => u.id).join(','),
+					// Members and tags only matter for locked projects, and members are
+					// only sent if the user list loaded: an empty list would remove
+					// everyone (#364)
+					...(this.isAdmin && this.editForm.locked ? { allowedTags: this.editForm.allowedTags.map((t) => t.id).join(',') } : {}),
+					...(this.isAdmin && this.editForm.locked && this.usersLoaded ? { allowedUsers: this.editForm.allowedUsers.map((u) => u.id).join(',') } : {}),
 				})
 				this.editing = null
 				await this.loadProjects()
@@ -278,5 +285,8 @@ export default {
 	display: flex;
 	justify-content: space-between;
 	margin-top: 12px;
+}
+.users-error {
+	color: var(--color-error-text, var(--color-error));
 }
 </style>
