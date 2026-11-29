@@ -28,7 +28,7 @@
 						<td>{{ new Date(tl.createdAt * 1000).toLocaleString() }}</td>
 						<td><a :href="downloadUrl(tl.id)">Download</a></td>
 						<td>
-							<NcButton type="tertiary" aria-label="Edit status" @click="openEdit(tl)">
+							<NcButton variant="tertiary" aria-label="Edit status" @click="openEdit(tl)">
 								<template #icon><span class="icon-rename" /></template>
 							</NcButton>
 						</td>
@@ -45,7 +45,7 @@
 					<option value="approved">Approved</option>
 					<option value="rejected">Rejected</option>
 				</select>
-				<NcButton type="primary" @click="saveStatus">Edit timeline</NcButton>
+				<NcButton variant="primary" @click="saveStatus">Edit timeline</NcButton>
 			</div>
 		</NcModal>
 	</NcAppContent>

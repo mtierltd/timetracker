@@ -7,7 +7,12 @@ minor releases add features, major releases contain breaking changes
 
 ## Unreleased
 
+### Fixed
+- Timer: "Manual entry" started a timer as well, so two entries were created. Buttons also had the wrong look (#370).
+- Manual entries and time edits are refused if the end isn't after the start; the dialog opened with start = end, which saved entries of 0 minutes (#370).
+
 ### Changed
+- Timer: choose project and tags before starting a timer; the running timer is shown in a card where its name, project and tags can be changed, and is marked in the list. "Add entry manually" opens a dialog with project, tags, suggested times and the duration, and highlights the new entry (#370).
 - Requires Nextcloud 33 to 35 and PHP 8.2 or newer (#329). Nextcloud 31 and 32 are no longer maintained by Nextcloud; instances on those versions stay on 1.0.3.
 
 ## 1.0.3 – 2026-11-22

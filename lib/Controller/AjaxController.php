@@ -447,6 +447,11 @@ class AjaxController extends Controller {
 			return $this->notFound();
 		}
 		$id = $wi->id;
+		// checked before anything is changed
+		$interval = $this->intervalFromRequest();
+		if ($interval instanceof JSONResponse) {
+			return $interval;
+		}
 
 		if (isset($this->request->name)) {
 			if (strlen($this->request->name) > 255){
@@ -532,12 +537,11 @@ class AjaxController extends Controller {
 
 			}
 		 }
-		 if (isset($this->request->start)) {
-			[$start, $duration] = self::localTimesToInterval($this->request->getParam('start'), $this->request->getParam('end'),
-				$this->request->getParam('tzoffset'), $this->request->getParam('tzoffsetEnd'));
+		if ($interval !== null) {
+			[$start, $duration] = $interval;
 			$wi->setStart($start);
 			$wi->setDuration($duration);
-		 }
+		}
 
 		$this->workIntervalMapper->update($wi);
 		$running = $this->workIntervalMapper->findAllRunning($this->userId);
@@ -552,6 +556,10 @@ class AjaxController extends Controller {
 	 */
 
 	public function addWorkInterval() {
+		$interval = $this->intervalFromRequest();
+		if ($interval instanceof JSONResponse) {
+			return $interval;
+		}
 
 		$wi = new WorkInterval();
 		$wi->setUserUid($this->userId);
@@ -573,12 +581,11 @@ class AjaxController extends Controller {
 		$wi->setProjectId($project === null ? null : $project->id);
 		// linked after the entry is inserted, when it has an ID
 		$tagIds = $this->usableTagIds($this->request->getParam('tagId'), $project);
-		 if ($this->request->getParam('start') !== null) {
-			[$start, $duration] = self::localTimesToInterval($this->request->getParam('start'), $this->request->getParam('end'),
-				$this->request->getParam('tzoffset'), $this->request->getParam('tzoffsetEnd'));
+		if ($interval !== null) {
+			[$start, $duration] = $interval;
 			$wi->setStart($start);
 			$wi->setDuration($duration);
-		 }
+		}
 
 		$this->workIntervalMapper->insert($wi);
 		$this->linkTags($wi->id, $tagIds);
@@ -1186,15 +1193,45 @@ class AjaxController extends Controller {
 	 * on the other, so each time gets its own; $tzoffsetEnd defaults to
 	 * $tzoffset for clients that send only one offset.
 	 *
-	 * @return array{0: int, 1: int} [start, duration]
+	 * @return array{0: int, 1: int}|null [start, duration]; null if a time isn't valid
 	 */
-	public static function localTimesToInterval(string $start, string $end, $tzoffset, $tzoffsetEnd): array {
+	public static function localTimesToInterval(string $start, string $end, $tzoffset, $tzoffsetEnd): ?array {
 		$tzoffset = (int)($tzoffset ?? 0);
 		$tzoffsetEnd = $tzoffsetEnd === null || $tzoffsetEnd === '' ? $tzoffset : (int)$tzoffsetEnd;
 		$utc = new \DateTimeZone('UTC');
-		$startTs = \DateTime::createFromFormat('d/m/y H:i', $start, $utc)->getTimestamp() + $tzoffset * 60;
-		$endTs = \DateTime::createFromFormat('d/m/y H:i', $end, $utc)->getTimestamp() + $tzoffsetEnd * 60;
+		$startDate = \DateTime::createFromFormat('d/m/y H:i', $start, $utc);
+		$endDate = \DateTime::createFromFormat('d/m/y H:i', $end, $utc);
+		if ($startDate === false || $endDate === false) {
+			return null;
+		}
+		$startTs = $startDate->getTimestamp() + $tzoffset * 60;
+		$endTs = $endDate->getTimestamp() + $tzoffsetEnd * 60;
 		return [$startTs, $endTs - $startTs];
+	}
+
+	/**
+	 * The start and duration from the request's "start" and "end" (see
+	 * localTimesToInterval()); null if the request has no start; an error
+	 * response if the times are invalid or the end isn't after the start.
+	 *
+	 * @return array{0: int, 1: int}|JSONResponse|null
+	 */
+	private function intervalFromRequest() {
+		$start = $this->request->getParam('start');
+		if ($start === null) {
+			return null;
+		}
+		$end = $this->request->getParam('end');
+		$interval = is_string($start) && is_string($end)
+			? self::localTimesToInterval($start, $end, $this->request->getParam('tzoffset'), $this->request->getParam('tzoffsetEnd'))
+			: null;
+		if ($interval === null) {
+			return new JSONResponse(["Error" => "Please enter a valid start and end"]);
+		}
+		if ($interval[1] <= 0) {
+			return new JSONResponse(["Error" => "The end must be after the start"]);
+		}
+		return $interval;
 	}
 
 	public function secondsToTime($seconds){

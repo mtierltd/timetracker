@@ -5,7 +5,7 @@
 
 			<form class="new-item-form" @submit.prevent="addClient">
 				<NcTextField v-model="newClientName" style="width: 260px;" label="New client name" placeholder="New client name..." />
-				<NcButton type="primary" native-type="submit">Add client</NcButton>
+				<NcButton variant="primary" type="submit">Add client</NcButton>
 			</form>
 
 			<table class="entity-table">
@@ -22,12 +22,12 @@
 						<td>{{ index + 1 }}</td>
 						<td>{{ client.name }}</td>
 						<td>
-							<NcButton type="tertiary" aria-label="Edit" @click="openEdit(client)">
+							<NcButton variant="tertiary" aria-label="Edit" @click="openEdit(client)">
 								<template #icon><span class="icon-rename" /></template>
 							</NcButton>
 						</td>
 						<td>
-							<NcButton type="tertiary" aria-label="Delete" @click="removeClient(client)">
+							<NcButton variant="tertiary" aria-label="Delete" @click="removeClient(client)">
 								<template #icon><span class="icon-close" /></template>
 							</NcButton>
 						</td>
@@ -48,7 +48,7 @@
 			<div class="edit-form">
 				<h2>Edit client</h2>
 				<NcTextField v-model="editName" label="Name" />
-				<NcButton type="primary" @click="saveEdit">Edit client</NcButton>
+				<NcButton variant="primary" @click="saveEdit">Edit client</NcButton>
 			</div>
 		</NcModal>
 	</NcAppContent>

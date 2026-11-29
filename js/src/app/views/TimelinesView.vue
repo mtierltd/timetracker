@@ -30,7 +30,7 @@
 				<NcDateTimePicker v-model="rangeFrom" type="date" :clearable="false" @update:model-value="loadReport" />
 				<span>to</span>
 				<NcDateTimePicker v-model="rangeTo" type="date" :clearable="false" @update:model-value="loadReport" />
-				<NcButton type="primary" @click="exportTimeline">Export Timeline CSV</NcButton>
+				<NcButton variant="primary" @click="exportTimeline">Export Timeline CSV</NcButton>
 			</div>
 
 			<table class="entity-table">
@@ -87,12 +87,12 @@
 						<td>{{ new Date(tl.createdAt * 1000).toLocaleString() }}</td>
 						<td><a :href="downloadUrl(tl.id)">Download</a></td>
 						<td>
-							<NcButton type="tertiary" aria-label="Email" @click="openEmail(tl)">
+							<NcButton variant="tertiary" aria-label="Email" @click="openEmail(tl)">
 								<template #icon><span class="icon-mail" /></template>
 							</NcButton>
 						</td>
 						<td>
-							<NcButton type="tertiary" aria-label="Delete" @click="removeTimeline(tl)">
+							<NcButton variant="tertiary" aria-label="Delete" @click="removeTimeline(tl)">
 								<template #icon><span class="icon-close" /></template>
 							</NcButton>
 						</td>
@@ -115,7 +115,7 @@
 				<NcTextField v-model="emailForm.email" label="Email address(es), separated by ;" />
 				<NcTextField v-model="emailForm.subject" label="Subject" />
 				<NcTextField v-model="emailForm.content" label="Message" />
-				<NcButton type="primary" @click="sendEmail">Send</NcButton>
+				<NcButton variant="primary" @click="sendEmail">Send</NcButton>
 			</div>
 		</NcModal>
 	</NcAppContent>

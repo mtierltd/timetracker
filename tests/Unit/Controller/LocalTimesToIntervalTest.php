@@ -38,4 +38,9 @@ class LocalTimesToIntervalTest extends TestCase {
 		$this->assertSame(gmmktime(15, 0, 0, 7, 20, 2026), $start);
 		$this->assertSame(3600, $duration);
 	}
+
+	public function testInvalidTimes(): void {
+		$this->assertNull(AjaxController::localTimesToInterval('', '20/07/26 11:00', 0, 0));
+		$this->assertNull(AjaxController::localTimesToInterval('20/07/26 10:00', 'tomorrow', 0, 0));
+	}
 }
