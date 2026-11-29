@@ -65,6 +65,6 @@ class WorkIntervalTimesTest extends TestCase {
 
 	/** @return WorkInterval[] */
 	private function entries(): array {
-		return \OCP\Server::get(WorkIntervalMapper::class)->findLatestInterval($this->user, 0, PHP_INT_MAX);
+		return \OCP\Server::get(WorkIntervalMapper::class)->findLatestInterval($this->user, 0, 2147483647); // the start column is a 32-bit integer
 	}
 }
