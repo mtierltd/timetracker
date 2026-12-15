@@ -17,7 +17,7 @@
     "style-loader": "^4.0.0",
     "vue-loader": "^17.4.2",
     "webpack": "^5.113.0",
-    "webpack-cli": "^7.3.1"
+    "webpack-cli": "^7.3.3"
   },
   "dependencies": {
     "@nextcloud/auth": "^2.6.0",
@@ -25,9 +25,9 @@
     "@nextcloud/dialogs": "^8.0.0",
     "@nextcloud/router": "^3.1.0",
     "@nextcloud/vue": "^9.15.0",
-    "chart.js": "^4.6.2",
+    "chart.js": "^4.6.3",
     "vue": "^3.5.47",
     "vue-chartjs": "^5.3.7",
-    "vue-router": "^5.6.1"
+    "vue-router": "^5.7.0"
   }
 }
